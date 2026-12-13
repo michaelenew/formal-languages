@@ -29,118 +29,133 @@ sys.path.insert(0, __import__('os').path.dirname(__file__))
 from states_rules import symmetries, check, answer
 from states_solver import parse, EXAMPLE
 
-N = 5
+N = int(__import__('os').environ.get('STATES_N', 5))
 CELLS = [(r, c) for r in range(N) for c in range(N)]
 
 
-def forward(sym):
-    """Layered forward DFA. Returns layers: list of dict state -> {letter: next_state}."""
-    start = ((), frozenset())
-    layers = [{start: {}}]
-    for k, (r, c) in enumerate(CELLS):
-        nxt = {}
-        for st in layers[-1]:
-            regions, forbid = st
-            regs = [set(R) for R in regions]
+from functools import lru_cache
 
-            def find(cell):
-                for i, R in enumerate(regs):
-                    if cell in R:
-                        return i
-                return None
-            up = find((r - 1, c)) if r > 0 else None
-            left = find((r, c - 1)) if c > 0 else None
+
+@lru_cache(maxsize=None)
+def sym_ok(mask):
+    return bool(symmetries({CELLS[i] for i in range(N * N) if mask >> i & 1}))
+
+
+def forward(sym):
+    """Layered forward DFA, exact for the rules in force.
+
+    State after k cells: the open regions (those touching the reading
+    frontier) as bitmasks -- whole shapes for K2, frontier cells only for K1
+    -- plus the pairs of open regions that a cut edge forbids from merging.
+    Returns trans: per layer, a list over state ids of ((letter, next_id), ...).
+    """
+    low = lambda m: (m & -m).bit_length()
+    cur = {((), ()): 0}
+    trans = []
+    for k, (r, c) in enumerate(CELLS):
+        bit = 1 << k
+        front = 0
+        for j in range(c + 1, N):
+            if r > 0: front |= 1 << ((r - 1) * N + j)
+        for j in range(c + 1):
+            front |= 1 << (r * N + j)
+        last = k == N * N - 1
+        nxt, tr = {}, [None] * len(cur)
+        for (regions, forbid), sid in cur.items():
+            ub = 1 << (k - N) if r > 0 else 0
+            lb = 1 << (k - 1) if c > 0 else 0
+            up = next((i for i, m in enumerate(regions) if m & ub), None) if ub else None
+            left = next((i for i, m in enumerate(regions) if m & lb), None) if lb else None
+            out = []
             for u in ((0, 1) if r > 0 else (0,)):
                 for l in ((0, 1) if c > 0 else (0,)):
-                    R = [set(x) for x in regs]
-                    F = set(forbid)
-                    ok = True
+                    R = list(regions); F = set(forbid)
                     if u and l:
                         if up != left:
-                            if frozenset((up, left)) in F:
-                                ok = False
-                            else:   # merge left into up; reindex forbid pairs
-                                R[up] |= R[left]
-                                F = {frozenset(up if i == left else i for i in p) for p in F}
-                                if any(len(p) == 1 for p in F):
-                                    ok = False
-                                R[left] = set()
-                        R[up].add((r, c)); me = up
+                            R[up] |= R[left]; R[left] = 0
+                            F2, bad = set(), False
+                            for x, y in F:
+                                x = up if x == left else x
+                                y = up if y == left else y
+                                if x == y:
+                                    bad = True; break   # a cut edge inside one region
+                                F2.add((min(x, y), max(x, y)))
+                            if bad:
+                                continue
+                            F = F2
+                        R[up] |= bit; me = up
                     elif u:
-                        if up == left: ok = False
-                        R[up].add((r, c)); me = up
+                        if up == left: continue
+                        R[up] |= bit; me = up
                     elif l:
-                        if up == left: ok = False
-                        R[left].add((r, c)); me = left
-                    else:
-                        if up is not None and up == left: ok = False
-                        R.append({(r, c)}); me = len(R) - 1
-                    if not ok:
-                        continue
-                    for nb, bit in ((up, u), (left, l)):
-                        if nb is not None and not bit and nb != me:
-                            F.add(frozenset((nb, me)))
-                    # frontier after this cell: (r-1, c+1..N-1) and (r, 0..c)
-                    front = {(r - 1, j) for j in range(c + 1, N)} | {(r, j) for j in range(c + 1)}
-                    last = k == len(CELLS) - 1
+                        if up == left: continue
+                        R[left] |= bit; me = left
+                    else:   # a new region; legal even when up and left share one
+                        R.append(bit); me = len(R) - 1
+                    for nb, b_ in ((up, u), (left, l)):
+                        if nb is not None and not b_ and nb != me:
+                            F.add((min(nb, me), max(nb, me)))
                     keep, dead = [], False
-                    for i, S in enumerate(R):
-                        if not S:
+                    for i, m in enumerate(R):
+                        if not m:
                             continue
-                        if not last and S & front:
+                        if not last and m & front:
                             keep.append(i)
-                        elif sym and not symmetries(S):
+                        elif sym and not sym_ok(m):
                             dead = True; break
                     if dead:
                         continue
-                    idx = {i: j for j, i in enumerate(sorted(keep, key=lambda i: min(R[i])))}
-                    # K1 needs only the frontier cells of each region; K2 needs the whole shape
-                    shape = (lambda S: S) if sym else (lambda S: S & front)
-                    regions2 = tuple(tuple(sorted(shape(R[i]))) for i in sorted(keep, key=lambda i: min(R[i])))
-                    forbid2 = frozenset(frozenset(idx[i] for i in p) for p in F if all(i in idx for i in p))
+                    keep.sort(key=lambda i: low(R[i]))
+                    idx = {i: j for j, i in enumerate(keep)}
+                    regions2 = tuple(R[i] if sym else R[i] & front for i in keep)
+                    forbid2 = tuple(sorted((idx[x], idx[y]) for x, y in F if x in idx and y in idx))
                     ns = (regions2, forbid2)
-                    layers[-1][st][2 * u + l] = ns
-                    nxt.setdefault(ns, {})
-        layers.append(nxt)
+                    if ns not in nxt:
+                        nxt[ns] = len(nxt)
+                    out.append((2 * u + l, nxt[ns]))
+            tr[sid] = tuple(out)
+        trans.append(tr)
+        cur = nxt
         print(f'    layer {k+1:>2}: {len(nxt):,} forward states', flush=True)
-    return layers
+    trans.append([()] * len(cur))   # final layer: all accepting
+    return trans
 
 
-def minimise(layers):
+def minimise(trans):
     """Backward minimisation of a layered DFA. Returns per-layer widths and word count."""
-    cls = {st: 0 for st in layers[-1]}          # all final states accept
-    count = {0: 1}
-    widths = [len(set(cls.values()))]
-    for L in range(len(layers) - 2, -1, -1):
-        sig_of, new, cnt = {}, {}, {}
-        for st, tr in layers[L].items():
-            sig = tuple(sorted((a, cls[t]) for a, t in tr.items() if t in cls))
+    cls = [0] * len(trans[-1])                  # all final states accept, one class
+    count = [1]
+    widths = [1]
+    for L in range(len(trans) - 2, -1, -1):
+        sig_of, new, cnt = {}, [None] * len(trans[L]), []
+        for sid, tr in enumerate(trans[L]):
+            sig = tuple((a, cls[t]) for a, t in tr if cls[t] is not None)
             if not sig:
-                continue                         # dead state: no completion
+                continue                         # dead: no completion
             if sig not in sig_of:
                 sig_of[sig] = len(sig_of)
-                cnt[sig_of[sig]] = sum(count[t] for _, t in sig)
-            new[st] = sig_of[sig]
+                cnt.append(sum(count[t] for _, t in sig))
+            new[sid] = sig_of[sig]
         cls, count = new, cnt
         widths.append(len(sig_of))
     widths.reverse()
-    return widths, count.get(0, 0)
+    return widths, (count[0] if count else 0)
 
 
-def words(layers):
-    """All accepted words of a layered forward DFA (live paths only)."""
-    live = [set(layers[-1])]
-    for L in range(len(layers) - 2, -1, -1):
-        live.append({s for s, tr in layers[L].items() if any(t in live[-1] for t in tr.values())})
+def words(trans):
+    """All accepted words (live paths only)."""
+    live = [[True] * len(trans[-1])]
+    for L in range(len(trans) - 2, -1, -1):
+        live.append([any(live[-1][t] for _, t in tr) for tr in trans[L]])
     live.reverse()
-    out = []
-    def go(L, st, w):
-        if L == len(layers) - 1:
+    out, w = [], []
+    def go(L, sid):
+        if L == len(trans) - 1:
             out.append(tuple(w)); return
-        for a, t in layers[L][st].items():
-            if t in live[L + 1]:
-                w.append(a); go(L + 1, t, w); w.pop()
-    go(0, next(iter(layers[0])), [])
+        for a, t in trans[L][sid]:
+            if live[L + 1][t]:
+                w.append(a); go(L + 1, t); w.pop()
+    go(0, 0)
     return out
 
 
@@ -173,6 +188,39 @@ def fmt(ws):
     return ' '.join(str(x) for x in ws)
 
 
+def brute(sym):
+    """Every word, judged directly: decode it, require that each bit tells the
+    truth about 'same region', and (for K2) that every region is symmetric."""
+    from itertools import product
+    choices = [[(u, l) for u in ((0, 1) if r else (0,)) for l in ((0, 1) if c else (0,))] for r, c in CELLS]
+    good = []
+    for combo in product(*choices):
+        w = tuple(2 * u + l for u, l in combo)
+        lab = word_to_labels(w)
+        if any(((lab[r][c] == lab[r - 1][c]) != bool(a >> 1)) if r else False for (r, c), a in zip(CELLS, w)):
+            continue
+        if any(((lab[r][c] == lab[r][c - 1]) != bool(a & 1)) if c else False for (r, c), a in zip(CELLS, w)):
+            continue
+        if sym:
+            regs = defaultdict(set)
+            for r in range(N):
+                for c in range(N):
+                    regs[lab[r][c]].add((r, c))
+            if not all(symmetries(S) for S in regs.values()):
+                continue
+        good.append(w)
+    return good
+
+
+if __name__ == '__main__' and sys.argv[1:] == ['selftest']:
+    for sym in (False, True):
+        tr = forward(sym)
+        w, n = minimise(tr)
+        B = brute(sym)
+        assert n == len(B) and widths_of(B) == w and set(words(tr)) == set(B), (sym, n, len(B))
+        print(f'N={N} sym={sym}: {n:,} words; automaton, minimiser and brute force agree; widths {fmt(w)}')
+    sys.exit()
+
 if __name__ == '__main__':
     t0 = time.time()
     clues = parse(EXAMPLE)
@@ -185,6 +233,9 @@ if __name__ == '__main__':
         if sym:
             K2layers, K2w, K2n = layers, w, n
     layers, w, n = K2layers, K2w, K2n
+    if n > 3_000_000:
+        print(f'K2 has {n:,} words: too many to enumerate for the clue stage here.')
+        sys.exit()
     # sanity: forward DFA words are exactly the right words, on K2
     W = words(layers)
     assert len(W) == n
