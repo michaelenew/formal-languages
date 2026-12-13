@@ -284,7 +284,7 @@ def build(clues, forbid_answers=()):
     m.Add(ans == sum(sq))
     for a in forbid_answers:
         m.Add(ans != a)
-    return m, dict(lab=lab, sz=sz, cap=cap, dist=dist, ans=ans, n=n)
+    return m, dict(lab=lab, sz=sz, cap=cap, dist=dist, ans=ans, n=n, same=s, edges=edges)
 
 
 def solve(clues, forbid=(), seconds=3600):

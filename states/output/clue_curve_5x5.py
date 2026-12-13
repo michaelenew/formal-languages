@@ -2,7 +2,8 @@
 
 K2 (every region symmetric) has 2.6 billion words: too many to filter one by
 one.  So the curve is traced from the other end: with the first j clues (in
-reading order) kept and the rest erased, list every valid grid with CP-SAT,
+reading order) kept and the rest erased, list every valid grid with CP-SAT (solve,
+forbid that cutting, repeat),
 check each one against the plain rules (states_rules.check), convert each
 to its word, and measure the exact minimal-DFA width of that word set.
 j counts down from all clues until the list passes a cap.
@@ -14,38 +15,31 @@ from states_solver import build, parse, EXAMPLE
 from states_rules import check
 import canonical_dfa_5x5 as D
 
-CAP = 20000
+CAP = 400
 
 
-def all_grids(clues):
+def all_grids(clues, cap=CAP):
+    """Every valid grid for these clues: solve, forbid that exact cutting
+    (some edge's same/different must change), solve again, until none left."""
     m, v = build(clues)
-    n = v['n']
+    n, same, edges = v['n'], v['same'], v['edges']
     words, grids = set(), {}
-
-    class CB(cp_model.CpSolverSolutionCallback):
-        def __init__(self):
-            super().__init__()
-            self.over = False
-
-        def on_solution_callback(self):
-            lab = [[self.Value(v['lab'][r * n + c]) for c in range(n)] for r in range(n)]
-            w = tuple(2 * (r > 0 and lab[r][c] == lab[r - 1][c]) + (c > 0 and lab[r][c] == lab[r][c - 1])
-                      for r in range(n) for c in range(n))
-            if w not in words:
-                words.add(w); grids[w] = lab
-                if len(words) > CAP:
-                    self.over = True; self.StopSearch()
-
-    # the model has auxiliary choices (which symmetry witnesses a region,
-    # tightness flags...), so one grid can recur; dedupe by word.  Fix the
-    # auxiliary freedom only by enumerating over the visible variables.
     s = cp_model.CpSolver()
-    s.parameters.enumerate_all_solutions = True
-    s.parameters.num_workers = 1
-    cb = CB()
-    m.ClearHints()
-    s.Solve(m, cb)
-    return words, grids, cb.over
+    s.parameters.num_workers = 8
+    while True:
+        st = s.Solve(m)
+        if st == cp_model.INFEASIBLE:
+            return words, grids, False
+        if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            raise RuntimeError(s.StatusName(st))
+        lab = [[s.Value(v['lab'][r * n + c]) for c in range(n)] for r in range(n)]
+        w = tuple(2 * (r > 0 and lab[r][c] == lab[r - 1][c]) + (c > 0 and lab[r][c] == lab[r][c - 1])
+                  for r in range(n) for c in range(n))
+        assert w not in words
+        words.add(w); grids[w] = lab
+        if len(words) > cap:
+            return words, grids, True
+        m.AddBoolOr([same[e].Not() if s.Value(same[e]) else same[e] for e in edges])
 
 
 if __name__ == '__main__':

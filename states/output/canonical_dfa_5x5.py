@@ -46,13 +46,14 @@ MATS = [((0, 1), (-1, 0)), ((-1, 0), (0, -1)), ((0, -1), (1, 0)), ((-1, 0), (0, 
 
 
 @lru_cache(maxsize=1 << 22)
-def can_become_symmetric(mask, unread):
-    """Dead-state pruning, exact: a region R that ends as T (R <= T <= R | unread)
-    with g(T) + t = T needs g(R) + t <= R | unread.  If no (g, t) passes, every
+def can_become_symmetric(mask, room):
+    """Dead-state pruning, exact: a region R that ends as T, where T lies
+    within R, the unread cells, and the other open regions (which it may
+    still merge with), and g(T) + t = T, needs g(R) + t inside that room.  If no (g, t) passes, every
     completion is rejected later anyway, so dropping the state now changes no
     language and no minimal width."""
     cells = [CELLS[i] for i in range(N * N) if mask >> i & 1]
-    room = mask | unread
+    room |= mask
     for M in MATS:
         img = [(M[0][0] * r + M[0][1] * c, M[1][0] * r + M[1][1] * c) for r, c in cells]
         r0 = min(r for r, _ in img); c0 = min(c for _, c in img)
@@ -120,11 +121,17 @@ def forward(sym):
                         if nb is not None and not b_ and nb != me:
                             F.add((min(nb, me), max(nb, me)))
                     keep, dead = [], False
+                    # a region can still absorb unread cells AND any other open
+                    # region (they may merge later through unread cells)
+                    opens = 0
+                    for m in R:
+                        if m & front:
+                            opens |= m
                     for i, m in enumerate(R):
                         if not m:
                             continue
                         if not last and m & front:
-                            if sym and not can_become_symmetric(m, unread):
+                            if sym and not can_become_symmetric(m, unread | opens):
                                 dead = True; break
                             keep.append(i)
                         elif sym and not sym_ok(m):
