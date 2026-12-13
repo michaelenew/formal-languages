@@ -41,6 +41,29 @@ def sym_ok(mask):
     return bool(symmetries({CELLS[i] for i in range(N * N) if mask >> i & 1}))
 
 
+MATS = [((0, 1), (-1, 0)), ((-1, 0), (0, -1)), ((0, -1), (1, 0)), ((-1, 0), (0, 1)),
+        ((1, 0), (0, -1)), ((0, 1), (1, 0)), ((0, -1), (-1, 0))]
+
+
+@lru_cache(maxsize=1 << 22)
+def can_become_symmetric(mask, unread):
+    """Dead-state pruning, exact: a region R that ends as T (R <= T <= R | unread)
+    with g(T) + t = T needs g(R) + t <= R | unread.  If no (g, t) passes, every
+    completion is rejected later anyway, so dropping the state now changes no
+    language and no minimal width."""
+    cells = [CELLS[i] for i in range(N * N) if mask >> i & 1]
+    room = mask | unread
+    for M in MATS:
+        img = [(M[0][0] * r + M[0][1] * c, M[1][0] * r + M[1][1] * c) for r, c in cells]
+        r0 = min(r for r, _ in img); c0 = min(c for _, c in img)
+        r1 = max(r for r, _ in img); c1 = max(c for _, c in img)
+        for tr in range(-r0, N - r1):
+            for tc in range(-c0, N - c1):
+                if all(room >> ((r + tr) * N + c + tc) & 1 for r, c in img):
+                    return True
+    return False
+
+
 def forward(sym):
     """Layered forward DFA, exact for the rules in force.
 
@@ -60,6 +83,7 @@ def forward(sym):
         for j in range(c + 1):
             front |= 1 << (r * N + j)
         last = k == N * N - 1
+        unread = ((1 << (N * N)) - 1) & ~((1 << (k + 1)) - 1)
         nxt, tr = {}, [None] * len(cur)
         for (regions, forbid), sid in cur.items():
             ub = 1 << (k - N) if r > 0 else 0
@@ -100,6 +124,8 @@ def forward(sym):
                         if not m:
                             continue
                         if not last and m & front:
+                            if sym and not can_become_symmetric(m, unread):
+                                dead = True; break
                             keep.append(i)
                         elif sym and not sym_ok(m):
                             dead = True; break
