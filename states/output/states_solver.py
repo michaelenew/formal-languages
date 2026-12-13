@@ -292,6 +292,7 @@ def solve(clues, forbid=(), seconds=3600):
     sol = cp_model.CpSolver()
     sol.parameters.max_time_in_seconds = seconds
     sol.parameters.num_workers = 8
+    sol.parameters.log_search_progress = bool(int(__import__("os").environ.get("CPLOG", "0")))
     st = sol.Solve(m)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return sol.StatusName(st), None
