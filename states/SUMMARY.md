@@ -22,6 +22,11 @@ the repo's automaton paradigm.
   |S| ≡ 1 mod |H|; capitol groups are in practice a single mirror, a
   lone 180° turn, the 1×1 square, or size ≥ 13 (two straight mirrors
   forbid a capitol outright, by connectivity).
+- `exploration/0003_canonical_dfa_width_5x5.md`: the canonical DFA of the
+  5×5 example, built rule by rule and verified by brute force at 3×3 and
+  4×4. Peak width: 147 (connected states), 73,653 (+ symmetric), 1 (the
+  puzzle, unique). The first 6 of 10 clues already force the answer.
+  Distance clues have no local form in this encoding.
 - `exploration/0001_...md`: the rules classified (local / counting /
   non-local pairing / group quantifier), the capitol rule as a free group
   action, and distances as a min-plus least fixpoint.
