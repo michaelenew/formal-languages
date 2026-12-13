@@ -44,6 +44,7 @@ width by 500. The same happens at 4×4: peak 34 becomes 1,358.
 | 10 (all) | 1 | 1 |
 | 9, 8, 7, 6 | 1 | 1 |
 | 5 | 4 | 4 |
+| 4 | not finished | listing ran out of time (about 1.6 h) |
 
 Measured by listing every valid grid with CP-SAT (solve, forbid that
 cutting, repeat). Each listed grid was re-checked against
