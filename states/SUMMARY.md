@@ -6,8 +6,9 @@ the repo's automaton paradigm.
 ## State
 
 - `output/states_solver.py`: a CP-SAT model of every rule. It reproduces
-  the 5×5 example (8,045), and that answer is unique. 11×11: solve in
-  progress. (An earlier model could miss capitols of single-mirror
+  the 5×5 example (8,045), and that answer is unique. 11×11: not solved. One hour of
+  CP-SAT (8 workers, ~350k Boolean variables, ~220k conflicts) found no
+  solution; the generic model is too weak at this size. (An earlier model could miss capitols of single-mirror
   shapes; fixed, see 0001 §4.)
 - `output/symmetry_dfa_cost.py`: the exact minimal-DFA width of "the grid
   is symmetric under g" is 2^straddle. Row-major order at n = 11 costs

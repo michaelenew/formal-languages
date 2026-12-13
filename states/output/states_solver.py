@@ -318,7 +318,11 @@ if __name__ == '__main__':
     for name in which:
         clues = parse(EXAMPLE if name == 'example' else PUZZLE)
         st, out = solve(clues)
-        print(name, st); show(out)
+        print(name, st)
+        if out is None:
+            print(name, 'no solution found within the time limit')
+            continue
+        show(out)
         from states_rules import check
         print(name, 'independent rule check, violations:', check(out['lab'], clues))
         st2, out2 = solve(clues, forbid=[out['ans']])
