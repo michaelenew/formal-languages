@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moving shapes by address</title>
-<meta name="claude:search" content="An interactive explainer of how a rotation or mirror moves a grid shape by rewriting each square's (row, column) address. Pick a shape and one of seven moves, watch the squares turn or flip about a marked origin, slide back, and see whether the shape matches itself and which squares stay put. Covers symmetry testing, transformation matrices and the capitol rule of a polyomino puzzle.">
+<title>Symmetry, groups and capitols</title>
+<meta name="claude:search" content="An interactive lesson on the group theory behind a grid puzzle about symmetric regions and capitols. It explains coordinates, rotation and mirror rules as 2x2 matrices, the group D4, combining moves, the M x + t slide, stabiliser subgroups, orbits, the orbit-stabiliser theorem and the remainder rule for capitols. Readers pick shapes and moves, watch them animate, combine two moves, and colour a shape by its orbits.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -12,28 +12,40 @@
 --bg:light-dark(#ffffff,#121418);--ink:light-dark(#15171c,#eceef2);--soft:light-dark(#5a5f6b,#a4a9b4);
 --line:light-dark(#e3e5ea,#2a2e36);--panel:light-dark(#f4f1ff,#1c1a26);
 --purple:light-dark(#c9a2ff,#8a5fd6);--purpleD:light-dark(#5b2bb5,#c9a2ff);
---blue:light-dark(#bfe0ff,#2f5f8f);--green:light-dark(#b8f5b8,#2f7a3f);--red:light-dark(#ffa8a8,#a84444);--redD:light-dark(#c4001a,#ff7b7b)}
+--blue:light-dark(#bfe0ff,#2f5f8f);--red:light-dark(#ffa8a8,#a84444);--redD:light-dark(#c4001a,#ff7b7b);
+--o1:light-dark(#c9a2ff,#7b55c4);--o2:light-dark(#bfe0ff,#2f5f8f);--o3:light-dark(#b8f5b8,#2f7a3f);--o4:light-dark(#ffa8a8,#a84444);--o5:light-dark(#ffe08a,#8a6d14);--o6:light-dark(#9fe6e0,#1f6e68);--o7:light-dark(#ffc999,#9a5a1c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:20px}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.alt{background:var(--panel)}
 .wrap{max-width:1240px;margin:0 auto}
 h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 14px}
 h2{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:800;font-stretch:108%;margin:0 0 12px}
-p{max-width:68ch;margin:0 0 12px}
+h3{font-size:19px;margin:18px 0 6px}
+p,li{max-width:68ch}
+p{margin:0 0 12px}
 .lead{font-size:18px}
+.num{color:var(--purpleD);font-weight:800;margin-right:.35em}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start;margin-top:18px}
-@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
-svg#plane{width:100%;height:auto;display:block;background:var(--bg);border:1px solid var(--line);border-radius:6px;touch-action:manipulation}
+pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.45}
+pre code{overflow-wrap:normal}
+nav.scroll{display:flex;gap:6px 16px;overflow-x:auto;padding:10px 0 2px;font-size:15px}
+nav a{color:var(--purpleD);white-space:nowrap;flex:none}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+svg.plane{width:100%;height:auto;display:block;background:var(--bg);border:1px solid var(--line);border-radius:6px;touch-action:manipulation}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .lbl{font-weight:700;margin:14px 0 6px;font-size:15px}
-button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+select{font-size:16px;max-width:100%}
 button:hover{border-color:var(--purpleD)}
-button:focus-visible{outline:3px solid var(--purpleD);outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--purpleD);outline-offset:2px}
 button[aria-pressed=true]{background:var(--purple);border-color:var(--purpleD);color:light-dark(#15171c,#fff)}
 button.go{background:var(--purpleD);border-color:var(--purpleD);color:var(--bg);font-weight:700}
 .say{background:var(--panel);border-radius:8px;padding:14px 16px;margin:10px 0 14px}
+.alt .say{background:var(--bg)}
 .say b{color:var(--purpleD)}
 .verdict{font-size:18px;font-weight:700}
 .ok{color:light-dark(#137a2a,#7fe08f)}.no{color:var(--redD)}
@@ -41,71 +53,243 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:700}
 .scroll{overflow-x:auto}
-.formula{font-size:clamp(20px,2.6vw,28px);font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;margin:6px 0 14px}
+.formula{font-size:clamp(18px,2.4vw,26px);font-weight:700;font-family:ui-monospace,Menlo,Consolas,monospace;margin:6px 0 14px}
 .mat{display:inline-grid;grid-template-columns:repeat(2,2.2em);gap:2px 6px;padding:4px 10px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;text-align:center;vertical-align:middle}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(18px,3vw,40px)}
-.alt{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(18px,3vw,40px)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{padding:6px 10px;border-radius:6px;border:1.5px solid var(--line);font-size:14px}
 .chip.y{border-color:light-dark(#137a2a,#7fe08f)}
 .small{font-size:14px;color:var(--soft)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+dl.key{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 18px;margin:0}
+dl.key dt{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;color:var(--purpleD);white-space:nowrap}
+dl.key dd{margin:0}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:18px}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;font-stretch:112%;line-height:1}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}dl.key{grid-template-columns:minmax(0,1fr);gap:2px}dl.key dd{margin-bottom:10px}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<section class="band"><div class="wrap">
-<h1>A move is a rule for rewriting addresses</h1>
-<p class="lead">Every square has an address: <b>(row, column)</b>, with rows counted downward and columns rightward. A rotation or mirror is a rule that turns each address into a new one. "Apply the matrix to every cell" just means: <b>run that rule on every square's address.</b> Pick a shape and a move below and watch it happen.</p>
 
-<div class="hero">
+<section class="band"><div class="wrap">
+<h1>Symmetry, groups and capitols</h1>
+<p class="lead">The group theory you need to write the states puzzle's rules yourself, one idea at a time. Each section has something to play with, and every claim is also checked by code in the repo (<code>states/output/states_rules.py</code>).</p>
+<nav class="scroll" aria-label="Sections">
+<a href="#key">Notation</a><a href="#moves">1 Moves</a><a href="#matrix">2 Matrices</a><a href="#group">3 Groups</a><a href="#slide">4 M x + t</a><a href="#stab">5 Stabiliser</a><a href="#orbits">6 Orbits</a><a href="#capitol">7 Capitols</a><a href="#which">8 Which shapes</a><a href="#code">9 Code</a>
+</nav>
+</div></section>
+
+<section class="band alt" id="key"><div class="wrap">
+<h2>Notation key</h2>
+<p>Every symbol used on this page, in one place. Come back here whenever one is unfamiliar.</p>
+<dl class="key">
+<dt>(r, c)</dt><dd>The address of one square: row r (counted downward) and column c (counted rightward). Negative numbers are allowed.</dd>
+<dt>x</dt><dd>Shorthand for one square's address, when the formula doesn't care which square.</dd>
+<dt>S</dt><dd>A shape: a set of squares, e.g. S = {(1,2), (2,1), (2,2)}. |S| is how many squares it has.</dd>
+<dt>M</dt><dd>A move (a rotation or mirror) written as its 2×2 matrix of numbers. See §2.</dd>
+<dt>M x</dt><dd>"Apply the move M to the address x": the rewritten address.</dd>
+<dt>M(S)</dt><dd>Apply M to every square of S: a new set of addresses.</dd>
+<dt>t</dt><dd>A slide (translation): add t = (a, b) to every address, shifting a rows and b columns.</dd>
+<dt>M x + t</dt><dd>Move, then slide. Every rotation or mirror of the grid, about any centre, has this form.</dd>
+<dt>I</dt><dd>The "do nothing" move, the identity. I x = x.</dd>
+<dt>D4</dt><dd>The group of all 8 moves of a square: I, three turns, four mirrors.</dd>
+<dt>H</dt><dd>The stabiliser of S: the moves (each with its slide) that map S exactly onto itself, I included.</dd>
+<dt>|H|</dt><dd>How many moves are in H. It always counts I, so a shape with one mirror has |H| = 2.</dd>
+<dt>orbit</dt><dd>All the places the moves in H can send one square.</dd>
+<dt>fixes</dt><dd>A move fixes a square when the square lands back on its own address ("stays put").</dd>
+<dt>a ≡ 1 (mod h)</dt><dd>"a leaves remainder 1 when divided by h". Example: 7 ≡ 1 (mod 2), 13 ≡ 1 (mod 4).</dd>
+</dl>
+</div></section>
+
+<section class="band" id="moves"><div class="wrap">
+<h2><span class="num">1</span>A move is a rule for rewriting addresses</h2>
+<p>A rotation or mirror is a rule that turns each address into a new one. "Apply the matrix to every cell" just means: <b>run that rule on every square's address.</b> Pick a shape and a move. Click squares on the grid to draw your own shape. Every later section uses whichever shape is chosen here.</p>
+<div class="two">
   <div>
-    <svg id="plane" viewBox="-7.5 -7.5 15 15" role="img" aria-label="Grid with the chosen shape, its moved copy, and the origin square marked"></svg>
-    <p class="small">Click squares to draw your own shape. The square marked with a cross is address (0, 0); every move turns or flips about it.</p>
+    <svg id="plane" class="plane" viewBox="-7.5 -7.5 15 15" role="img" aria-label="Grid with the chosen shape, its moved copy and the origin square marked"></svg>
+    <p class="small">The cross marks address (0, 0). Every move turns or flips about it.</p>
   </div>
   <div>
-    <div class="lbl">1. Choose a shape</div>
+    <div class="lbl">Shape</div>
     <div class="row" id="shapes"></div>
-    <div class="lbl">2. Choose a move</div>
-    <div class="row" id="moves"></div>
-    <div class="row"><button class="go" id="play">Play the move</button><button id="all">Test all seven moves</button></div>
+    <div class="lbl">Move</div>
+    <div class="row" id="moves1"></div>
+    <div class="row"><button class="go" id="play" type="button">Play the move</button></div>
     <div class="say" id="say"></div>
-    <div id="allout" class="say" hidden></div>
   </div>
 </div>
-
 <div class="scroll"><table class="stack" id="tbl"></table></div>
 </div></section>
 
-<section class="band alt"><div class="wrap cols">
+<section class="band alt" id="matrix"><div class="wrap cols">
 <div>
-<h2>The same rule, written four ways</h2>
+<h2><span class="num">2</span>The rule, written as a matrix</h2>
 <p>Take the quarter turn clockwise. In words: <b>the new row is the old column; the new column is minus the old row.</b> As a formula:</p>
 <div class="formula">(r, c) → (c, −r)</div>
-<p>Spelled out with every term showing, so each line has the same form:</p>
+<p>Write it with every term showing, so both lines have the same form:</p>
 <div class="formula" style="font-size:clamp(16px,2vw,20px)">new row = 0·r + 1·c<br>new col = −1·r + 0·c</div>
-<p>The four numbers 0, 1, −1, 0, written in a box, are the <b>matrix</b>: <span class="mat"><span>0</span><span>1</span><span>−1</span><span>0</span></span>. The top line makes the new row and the bottom line makes the new column. That box is all a matrix is here: a compact way to write the rule.</p>
-<p>Worked example: the square at (2, 3) goes to (3, −2). Try it in the table above.</p>
+<p>The four numbers in a box are the <b>matrix</b> M: <span class="mat"><span>0</span><span>1</span><span>−1</span><span>0</span></span>. The top line makes the new row and the bottom line makes the new column. Here a matrix is nothing more than a compact way to write the rule, and "M x" means: use the box on address x.</p>
+<p>Worked: x = (2, 3). New row = 0·2 + 1·3 = 3. New col = −1·2 + 0·3 = −2. So M x = (3, −2).</p>
 </div>
 <div>
-<h2>All eight moves</h2>
+<h3>All eight moves</h3>
 <div class="scroll"><table id="eight"><thead><tr><th>Move</th><th>Rule</th><th>Matrix</th></tr></thead><tbody></tbody></table></div>
-<p class="small">These eight moves are the group called D4. Doing any two in a row gives another one of the eight (multiply their matrices), and each can be undone.</p>
 </div>
 </div></section>
 
-<section class="band"><div class="wrap cols">
+<section class="band" id="group"><div class="wrap two">
 <div>
-<h2>Why the slide at the end</h2>
-<p>The rule turns everything about square (0, 0), not about the shape's own middle. So the moved copy usually lands somewhere else, often at negative addresses.</p>
-<p>If the shape really is symmetric under the move, the copy is the same shape in a different place. Slide it until its top edge lines up with the original's top edge and its left edge with the original's left edge, then compare square by square.</p>
-<p>That slide is the "+ t" in <code>M x + t</code>. Because of it, <b>you never have to work out where the shape's centre is.</b></p>
+<h2><span class="num">3</span>A group: moves that combine and undo</h2>
+<p>A <b>group</b> is a set of moves with three properties:</p>
+<ul>
+<li><b>Closure.</b> Doing one move and then another always equals a single move in the set.</li>
+<li><b>Identity.</b> "Do nothing" (I) is in the set.</li>
+<li><b>Inverses.</b> Every move can be undone by some move in the set.</li>
+</ul>
+<p>The 8 moves of the square form the group <b>D4</b>. Combining two moves is multiplying their matrices. If you do A first and then B, the combined box is B·A. You get each entry by running a row of B across a column of A: multiply the pairs and add.</p>
+<p><b>Order matters.</b> A quarter turn followed by a flip is a different move from the flip followed by the turn. Try it with the two menus.</p>
 </div>
 <div>
-<h2>Squares that stay put</h2>
-<p>After the slide, a square that lands back on its own old address is <b>held in place</b> by that move. The puzzle's capitol rule is about exactly these squares: a shape has a capitol when every move that fits it holds exactly one square in place, and it is the same square each time.</p>
-<p>Try these with "Test all seven moves":</p>
-<p><b>L tromino:</b> one diagonal mirror, which holds only the corner, so the corner is the capitol. <b>1×3 bar:</b> the mirror along its length holds all three squares, so no capitol. <b>S tetromino:</b> the half turn holds no square, so no capitol.</p>
-<p class="small">In the repo: <code>states/output/states_rules.py</code>. <code>symmetries(S)</code> is the test-all button, and <code>fixed_cells</code> finds the squares that stay put.</p>
+<div class="lbl">First do</div>
+<select id="ca" aria-label="First move"></select>
+<div class="lbl">Then do</div>
+<select id="cb" aria-label="Second move"></select>
+<div class="say" id="cout"></div>
+<button type="button" id="swap">Swap the order</button>
+</div>
+</div></section>
+
+<section class="band alt" id="slide"><div class="wrap cols">
+<div>
+<h2><span class="num">4</span>M x + t: the move, then the slide</h2>
+<p>Every rule in §2 turns about square (0, 0). A real shape sits elsewhere, so its moved copy M(S) lands somewhere else, often at negative addresses. You saw this in §1.</p>
+<p>If S really is symmetric under M, then M(S) is <b>the same shape in a different place</b>. Slide it back by t so its top and left edges line up with the original's, then compare:</p>
+<div class="formula">S is symmetric under M &nbsp;⇔&nbsp; M(S) + t = S</div>
+<p>Every rotation or mirror about any centre, including centres between squares, is some M x + t. That is why <b>you never need to find the shape's centre</b>: the slide takes care of it.</p>
+</div>
+<div>
+<h3>Why the slide is forced</h3>
+<p>Sliding changes neither a shape's size nor its form. So if M(S) + t equals S, their top rows and their left columns must match. That fixes t:</p>
+<div class="formula" style="font-size:clamp(15px,1.8vw,18px)">t = (top row of S − top row of M(S),<br>&nbsp;&nbsp;&nbsp;&nbsp; left col of S − left col of M(S))</div>
+<p>So the test needs no search: compute M(S), compute t, slide, compare. The repo's code lines up the smallest square in reading order instead of the edges, which works for the same reason.</p>
+</div>
+</div></section>
+
+<section class="band" id="stab"><div class="wrap two">
+<div>
+<h2><span class="num">5</span>The stabiliser H is a smaller group</h2>
+<p>The <b>stabiliser</b> H of a shape S is the set of moves, each with its slide, that map S exactly onto itself. "S is a legal state" means exactly: <b>H contains some move besides I.</b></p>
+<p>H is itself a group: two symmetries done in a row make a symmetry, and undoing a symmetry is a symmetry. So H is one of the groups living inside D4, its subgroups. D4 has exactly 10 (the repo's code lists them):</p>
+<div class="scroll"><table><thead><tr><th>|H|</th><th>Moves besides I</th><th>Example shape</th></tr></thead><tbody>
+<tr><td>1</td><td>none: not symmetric</td><td>most shapes</td></tr>
+<tr><td>2</td><td>one mirror (4 choices)</td><td>L tromino, T tetromino</td></tr>
+<tr><td>2</td><td>half turn alone</td><td>S tetromino</td></tr>
+<tr><td>4</td><td>the three turns</td><td>pinwheel</td></tr>
+<tr><td>4</td><td>both straight mirrors + half turn</td><td>1×3 bar</td></tr>
+<tr><td>4</td><td>both diagonal mirrors + half turn</td><td>diagonal pair</td></tr>
+<tr><td>8</td><td>all of D4</td><td>X pentomino</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<div class="lbl">The current shape's stabiliser</div>
+<div class="say" id="hout"></div>
+<p class="small">Change the shape in §1 and this updates.</p>
+</div>
+</div></section>
+
+<section class="band alt" id="orbits"><div class="wrap two">
+<div>
+<svg id="oplane" class="plane" viewBox="-7.5 -7.5 15 15" role="img" aria-label="The current shape coloured by orbit"></svg>
+<p class="small">Same colour = same orbit. Click a square of the shape to see its numbers.</p>
+</div>
+<div>
+<h2><span class="num">6</span>Orbits: where H can send a square</h2>
+<p>Take one square and apply every move in H to it. The set of places it lands is its <b>orbit</b>. Orbits split the shape into separate groups of squares, coloured on the left.</p>
+<p>The <b>orbit–stabiliser theorem</b> ties three counts together:</p>
+<div class="formula" style="font-size:clamp(15px,1.8vw,19px)">(orbit size) × (moves in H that fix the square) = |H|</div>
+<p>Why: every move in H sends the square to some place in its orbit, and each place is hit by the same number of moves, namely as many as fix the square.</p>
+<div class="say" id="oout"></div>
+</div>
+</div></section>
+
+<section class="band" id="capitol"><div class="wrap cols">
+<div>
+<h2><span class="num">7</span>The capitol rule, in this language</h2>
+<p>The puzzle says: <i>every move except I fixes exactly one square</i>, and that square is the capitol p.</p>
+<p>In orbit terms: apart from p, no square is fixed by anything but I. By §6, each such square's orbit has the full size |H|. This is called H <b>acting freely</b> on the rest of the shape.</p>
+<h3>The remainder rule</h3>
+<p>The shape is p plus orbits of exactly |H| squares each, so</p>
+<div class="formula">|S| ≡ 1 (mod |H|)</div>
+<p>In words: the size leaves remainder 1 when divided by |H|. In the puzzle's example the states of sizes 7, 3 and 11 each have one mirror (|H| = 2), and all three sizes are odd. In a search this is a quick filter: a one-mirror capitol state never has even size.</p>
+</div>
+<div>
+<h3>There is only one possible capitol</h3>
+<p><b>If |H| = 2</b>, there is one move besides I. It fixes exactly one square, and that square is the capitol.</p>
+<p><b>If |H| ≥ 4</b>, H contains the half turn (every subgroup of size 4 or 8 in §5 does). Every move of a shape keeps its centre of mass in place, so the half turn is about that centre and fixes only that square. Every mirror in H passes through the same centre, so it fixes that square too.</p>
+<h3>The capitol is not always the middle</h3>
+<p>The L tromino's centre of mass is at (1⅔, 2⅔), which is not a square. It still has a capitol: its one mirror line passes through the corner square alone. A lone mirror only pins the centre of mass onto the line.</p>
+<div class="say" id="capout"></div>
+</div>
+</div></section>
+
+<section class="band alt" id="which"><div class="wrap two">
+<div>
+<h2><span class="num">8</span>Which groups can have a capitol at all</h2>
+<p>Counting every shape up to 9 squares that has a capitol found 312 with |H| = 2, plus the single square (|H| = 8). None had |H| = 4. The reason is that states must be connected.</p>
+<p><b>Both straight mirrors in H:</b> the capitol's four neighbours lie on the two mirror lines (drawn here). A connected shape bigger than one square contains a neighbour of p, and a mirror then fixes that neighbour as well. So these shapes <b>never</b> have a capitol, at any size. This covers the 1×3 bar, the X pentomino and every |H| = 8 shape except the single square.</p>
+<p><b>The three turns, or both diagonal mirrors:</b> these carry any one neighbour of p to all four, so the shape contains the plus, and it grows by whole orbits of 4. The first examples found have 13 squares: the pinwheel and the diagonal pair in §1. Whether 13 is the smallest has not been checked.</p>
+<p>So a capitol state is the single square, a one-mirror or half-turn shape, or has at least 13 squares.</p>
+</div>
+<div>
+<svg viewBox="-2.6 -2.6 5.2 5.2" class="plane" role="img" aria-label="Capitol p with its four neighbours lying on the horizontal and vertical mirror lines">
+<g fill="none" stroke="var(--line)" stroke-width=".03">
+<rect x="-2.5" y="-2.5" width="5" height="5"/>
+<path d="M-1.5,-2.5V2.5M-.5,-2.5V2.5M.5,-2.5V2.5M1.5,-2.5V2.5M-2.5,-1.5H2.5M-2.5,-.5H2.5M-2.5,.5H2.5M-2.5,1.5H2.5"/></g>
+<rect x="-.5" y="-.5" width="1" height="1" fill="var(--purple)" stroke="var(--purpleD)" stroke-width=".05"/>
+<g fill="var(--red)" stroke="var(--redD)" stroke-width=".05"><rect x="-.5" y="-1.5" width="1" height="1"/><rect x="-.5" y=".5" width="1" height="1"/><rect x="-1.5" y="-.5" width="1" height="1"/><rect x=".5" y="-.5" width="1" height="1"/></g>
+<g stroke="var(--purpleD)" stroke-width=".07" stroke-dasharray=".18 .1"><path d="M-2.5,0H2.5M0,-2.5V2.5"/></g>
+<text x="0" y=".16" text-anchor="middle" font-size=".42" font-weight="700" fill="var(--ink)">p</text>
+<text x="-2.4" y="-.15" font-size=".26" fill="var(--purpleD)" font-weight="700">mirror</text>
+<text x=".1" y="-2.25" font-size=".26" fill="var(--purpleD)" font-weight="700">mirror</text>
+</svg>
+<p class="small">Red: the capitol's neighbours. Each sits on a mirror line, so that mirror would fix it as well as p.</p>
+</div>
+</div></section>
+
+<section class="band" id="code"><div class="wrap cols">
+<div>
+<h2><span class="num">9</span>What to write, in order</h2>
+<ol>
+<li>The 8 matrices. Check closure and inverses (§3).</li>
+<li><code>symmetries(S)</code>: for each M other than I, compute M(S), the forced slide t, and test M(S) + t = S (§4). The ones that pass, plus I, are H (§5).</li>
+<li><code>capitol(S)</code>: every symmetry fixes exactly one square (§7).</li>
+<li>Dijkstra started from all capitols at once, each step costing the smaller of the two state sizes.</li>
+<li>A search over ways to cut the grid into states. This is the hard part; prune it with the remainder rule (§7) and §8.</li>
+</ol>
+<p class="small">Steps 1–4 are <code>states/output/states_rules.py</code>, about 100 lines. Step 5 is the CP-SAT model in <code>states_solver.py</code>.</p>
+</div>
+<div>
+<h3>Steps 2 and 3, from the repo</h3>
+<pre><code>def symmetries(S):
+    out = []
+    for name, M in D4.items():
+        if name == 'identity':
+            continue
+        MS = [apply(M, x) for x in S]      # M(S)
+        a, b = min(MS), min(S)
+        t = (b[0] - a[0], b[1] - a[1])     # the forced slide
+        if {(y[0]+t[0], y[1]+t[1]) for y in MS} == S:
+            out.append((name, M, t))       # one element of H
+    return out
+
+def capitol(S):
+    syms = symmetries(S)
+    if not syms:
+        return None                        # H = {I}: not a state
+    fixed = [fixed_cells(S, M, t) for _, M, t in syms]
+    if all(len(f) == 1 for f in fixed):
+        (p,) = set.union(*fixed)           # §7: always one square
+        return p
+    return None</code></pre>
 </div>
 </div></section>
 
@@ -119,6 +303,8 @@ const MOVES=[
  {id:'flip_cols',name:'Flip left–right',m:[[1,0],[0,-1]],rule:'(r, c) → (r, −c)',words:'the row stays, the column changes sign',kind:'lin'},
  {id:'diag',name:'Mirror on ↘ diagonal',m:[[0,1],[1,0]],rule:'(r, c) → (c, r)',words:'row and column swap',kind:'lin'},
  {id:'anti',name:'Mirror on ↗ diagonal',m:[[0,-1],[-1,0]],rule:'(r, c) → (−c, −r)',words:'swap, and both change sign',kind:'lin'}];
+const ID={id:'id',name:'Do nothing (I)',m:[[1,0],[0,1]],rule:'(r, c) → (r, c)'};
+const ALL=[ID,...MOVES];
 const SHAPES={
  'L tromino':[[1,2],[2,1],[2,2]],
  '1×3 bar':[[2,1],[2,2],[2,3]],
@@ -126,140 +312,161 @@ const SHAPES={
  'T tetromino':[[1,1],[1,2],[1,3],[2,2]],
  'X pentomino':[[1,2],[2,1],[2,2],[2,3],[3,2]],
  'Example purple state':[[1,1],[2,1],[3,1],[3,2],[4,2],[4,3],[4,4]],
- 'Pinwheel (13)':[[3,3],[2,3],[4,3],[3,2],[3,4],[3,5],[5,3],[3,1],[1,3],[4,5],[5,2],[2,1],[1,4]]};
+ 'Pinwheel (13)':[[3,3],[2,3],[4,3],[3,2],[3,4],[3,5],[5,3],[3,1],[1,3],[4,5],[5,2],[2,1],[1,4]],
+ 'Diagonal pair (13)':[[3,3],[2,3],[4,3],[3,2],[3,4],[3,5],[5,3],[3,1],[1,3],[4,5],[5,4],[2,1],[1,2]]};
 const NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id);
 const key=p=>p[0]+','+p[1];
-const fmt=p=>'('+p[0]+', '+p[1]+')';
+const neg=s=>String(s).replace(/-/g,'−');
+const fmt=p=>neg('('+p[0]+', '+p[1]+')');
+const L=i=>String.fromCharCode(65+i);
 const ap=(m,p)=>[m[0][0]*p[0]+m[0][1]*p[1],m[1][0]*p[0]+m[1][1]*p[1]];
-let shape=SHAPES['L tromino'].map(p=>p.slice()),shapeName='L tromino',move=MOVES[5],busy=false;
+const mul=(B,A)=>[[B[0][0]*A[0][0]+B[0][1]*A[1][0],B[0][0]*A[0][1]+B[0][1]*A[1][1]],[B[1][0]*A[0][0]+B[1][1]*A[1][0],B[1][0]*A[0][1]+B[1][1]*A[1][1]]];
+const same=(A,B)=>A.flat().join()===B.flat().join();
+const matHTML=m=>'<span class="mat">'+m.flat().map(x=>'<span>'+neg(x)+'</span>').join('')+'</span>';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shape=SHAPES['L tromino'].map(p=>p.slice()),shapeName='L tromino',move=MOVES[5],busy=false,pick=0;
 
 function analyse(S,mv){
   const moved=S.map(p=>ap(mv.m,p));
-  const mr=Math.min(...S.map(p=>p[0])),mc=Math.min(...S.map(p=>p[1]));
-  const nr=Math.min(...moved.map(p=>p[0])),nc=Math.min(...moved.map(p=>p[1]));
-  const t=[mr-nr,mc-nc];
+  const t=[Math.min(...S.map(p=>p[0]))-Math.min(...moved.map(p=>p[0])),Math.min(...S.map(p=>p[1]))-Math.min(...moved.map(p=>p[1]))];
   const slid=moved.map(p=>[p[0]+t[0],p[1]+t[1]]);
   const set=new Set(S.map(key));
   const hit=slid.map(p=>set.has(key(p)));
   const stay=slid.map((p,i)=>key(p)===key(S[i]));
-  return {moved,t,slid,hit,stay,sym:hit.every(Boolean)};
+  return {mv,moved,t,slid,hit,stay,sym:hit.every(Boolean),nfix:stay.filter(Boolean).length};
 }
+const stabiliser=S=>MOVES.map(mv=>analyse(S,mv)).filter(a=>a.sym);
 
-const svg=$('plane');
-function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e}
-function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
-
-function drawBase(){
+function el(svg,tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).appendChild(e);return e}
+function grid(svg,onclick){
   svg.innerHTML='';
-  const g=el('g',{});
+  const g=el(svg,'g',{});
   for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
-    const r=el('rect',{x:j-.5,y:i-.5,width:1,height:1,fill:'transparent',stroke:'var(--line)','stroke-width':.03,'data-k':i+','+j},g);
-    r.style.cursor='pointer';
-    r.addEventListener('click',()=>toggle(i,j));
+    const r=el(svg,'rect',{x:j-.5,y:i-.5,width:1,height:1,fill:'transparent',stroke:'var(--line)','stroke-width':.03},g);
+    if(onclick){r.style.cursor='pointer';r.addEventListener('click',()=>onclick(i,j))}
   }
-  el('line',{x1:-7.5,y1:0,x2:7.5,y2:0,stroke:'var(--soft)','stroke-width':.04,'stroke-dasharray':'.15 .15','pointer-events':'none'});
-  el('line',{x1:0,y1:-7.5,x2:0,y2:7.5,stroke:'var(--soft)','stroke-width':.04,'stroke-dasharray':'.15 .15','pointer-events':'none'});
+  el(svg,'line',{x1:-7.5,y1:0,x2:7.5,y2:0,stroke:'var(--soft)','stroke-width':.04,'stroke-dasharray':'.15 .15','pointer-events':'none'});
+  el(svg,'line',{x1:0,y1:-7.5,x2:0,y2:7.5,stroke:'var(--soft)','stroke-width':.04,'stroke-dasharray':'.15 .15','pointer-events':'none'});
+  const o=el(svg,'g',{'pointer-events':'none'});
+  el(svg,'path',{d:'M-.25,-.25L.25,.25M-.25,.25L.25,-.25',stroke:'var(--ink)','stroke-width':.08},o);
+  const tx=el(svg,'text',{x:.55,y:-.6,'font-size':.5,fill:'var(--ink)','font-weight':700},o);tx.textContent='(0, 0)';
 }
-let orig,ghost,marks;
+
+/* section 1 */
+const svg=$('plane');let ghost,marks;
 function drawShape(){
-  drawBase();
-  orig=el('g',{'pointer-events':'none'});
-  shape.forEach(p=>{
-    el('rect',{x:p[1]-.5,y:p[0]-.5,width:1,height:1,fill:'var(--purple)',stroke:'var(--purpleD)','stroke-width':.06},orig);
-  });
-  const o=el('g',{'pointer-events':'none'});
-  el('path',{d:'M-.25,-.25L.25,.25M-.25,.25L.25,-.25',stroke:'var(--ink)','stroke-width':.08},o);
-  const tx=el('text',{x:.55,y:-.6,'font-size':.5,fill:'var(--ink)','font-weight':700},o);tx.textContent='(0, 0)';
-  ghost=el('g',{'pointer-events':'none'});
+  grid(svg,toggle);
+  const orig=el(svg,'g',{'pointer-events':'none'});
+  shape.forEach(p=>el(svg,'rect',{x:p[1]-.5,y:p[0]-.5,width:1,height:1,fill:'var(--purple)',stroke:'var(--purpleD)','stroke-width':.06},orig));
+  ghost=el(svg,'g',{'pointer-events':'none'});
   shape.forEach((p,i)=>{
-    const g=el('g',{},ghost);
-    el('rect',{x:p[1]-.42,y:p[0]-.42,width:.84,height:.84,fill:'var(--blue)','fill-opacity':.85,stroke:'var(--ink)','stroke-width':.05},g);
-    const t=el('text',{x:p[1],y:p[0]+.17,'text-anchor':'middle','font-size':.45,'font-weight':700,fill:'var(--ink)'},g);t.textContent=String.fromCharCode(65+i);
+    const g=el(svg,'g',{},ghost);
+    el(svg,'rect',{x:p[1]-.42,y:p[0]-.42,width:.84,height:.84,fill:'var(--blue)','fill-opacity':.85,stroke:'var(--ink)','stroke-width':.05},g);
+    const t=el(svg,'text',{x:p[1],y:p[0]+.17,'text-anchor':'middle','font-size':.45,'font-weight':700,fill:'var(--ink)'},g);t.textContent=L(i);
   });
   ghost.style.display='none';
-  marks=el('g',{'pointer-events':'none'});
+  marks=el(svg,'g',{'pointer-events':'none'});
 }
-function setGhost(f){ // f(p) -> [row,col] (fractional allowed) per square, with rotation for labels kept upright
-  ghost.style.display='';
-  [...ghost.children].forEach((g,i)=>{
-    const q=f(shape[i]);const p=shape[i];
-    g.setAttribute('transform','translate('+(q[1]-p[1])+' '+(q[0]-p[0])+')');
-  });
-}
-function lerp(a,b,t){return a+(b-a)*t}
+function setGhost(f){ghost.style.display='';[...ghost.children].forEach((g,i)=>{const q=f(i),p=shape[i];g.setAttribute('transform','translate('+(q[1]-p[1])+' '+(q[0]-p[0])+')')})}
 function pathPoint(mv,p,t){
   if(mv.kind==='rot'){const a=mv.deg*t*Math.PI/180,x=p[1],y=p[0];return [x*Math.sin(a)+y*Math.cos(a),x*Math.cos(a)-y*Math.sin(a)]}
-  const q=ap(mv.m,p);return [lerp(p[0],q[0],t),lerp(p[1],q[1],t)];
+  const q=ap(mv.m,p);return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
 }
 function animate(ms,step){return new Promise(res=>{if(reduce){step(1);return res()}const t0=performance.now();const f=now=>{const t=Math.min(1,(now-t0)/ms);step(t<.5?2*t*t:1-((-2*t+2)**2)/2);t<1?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
 const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
-
 function table(A){
-  const L=i=>String.fromCharCode(65+i);
-  $('tbl').innerHTML='<thead><tr><th>Square</th><th>Address</th><th>After the rule</th><th>After the slide '+fmt(A.t).replace('(','(+').replace(', ',', +').replace('+-','−').replace('+-','−')+'</th><th>On the shape?</th><th>Stays put?</th></tr></thead><tbody>'+
-   shape.map((p,i)=>'<tr><td><b>'+L(i)+'</b></td><td>'+fmt(p)+'</td><td>'+fmt(A.moved[i])+'</td><td>'+fmt(A.slid[i])+'</td><td class="'+(A.hit[i]?'ok':'no')+'">'+(A.hit[i]?'yes':'no')+'</td><td>'+(A.stay[i]?'<b>yes</b>':'no')+'</td></tr>').join('').replace(/-(\d)/g,'−$1')+'</tbody>';
+  $('tbl').innerHTML='<thead><tr><th>Square</th><th>Address x</th><th>After the rule, M x</th><th>After the slide, M x + t</th><th>On the shape?</th><th>Stays put?</th></tr></thead><tbody>'+
+   shape.map((p,i)=>'<tr><td><b>'+L(i)+'</b></td><td>'+fmt(p)+'</td><td>'+fmt(A.moved[i])+'</td><td>'+fmt(A.slid[i])+'</td><td class="'+(A.hit[i]?'ok':'no')+'">'+(A.hit[i]?'yes':'no')+'</td><td>'+(A.stay[i]?'<b>yes</b>':'no')+'</td></tr>').join('')+'</tbody>';
 }
 function showResult(A){
-  setGhost((p)=>{const i=shape.indexOf(p);return A.slid[i]});
+  setGhost(i=>A.slid[i]);
   marks.innerHTML='';
   A.slid.forEach((q,i)=>{
-    if(!A.hit[i])el('rect',{x:q[1]-.5,y:q[0]-.5,width:1,height:1,fill:'none',stroke:'var(--redD)','stroke-width':.1},marks);
-    if(A.stay[i])el('circle',{cx:q[1]+.3,cy:q[0]-.3,r:.13,fill:'var(--ink)'},marks);
+    if(!A.hit[i])el(svg,'rect',{x:q[1]-.5,y:q[0]-.5,width:1,height:1,fill:'none',stroke:'var(--redD)','stroke-width':.1},marks);
+    if(A.stay[i])el(svg,'circle',{cx:q[1]+.3,cy:q[0]-.3,r:.13,fill:'var(--ink)'},marks);
   });
-  const n=A.stay.filter(Boolean).length;
-  $('say').innerHTML='<p><b>'+move.name+'</b>: '+move.words+'. Rule '+move.rule.replace(/-/g,'−')+'.</p>'+
+  $('say').innerHTML='<p><b>'+move.name+'</b>: '+move.words+'. Rule '+move.rule+'. Slide t = '+fmt(A.t)+'.</p>'+
    '<p class="verdict '+(A.sym?'ok':'no')+'">'+(A.sym?'Every square lands on the shape, so it is symmetric under this move.':'Some squares land off the shape (red outline), so this move does not fit it.')+'</p>'+
-   (A.sym?'<p>'+(n===0?'No square stays put.':n===1?'Exactly one square stays put (black dot).':n+' squares stay put (black dots).')+'</p>':'');
+   (A.sym?'<p>'+(A.nfix===0?'No square stays put.':A.nfix===1?'Exactly one square stays put (black dot).':A.nfix+' squares stay put (black dots).')+'</p>':'');
   table(A);
 }
 async function play(){
-  if(busy)return;busy=true;$('allout').hidden=true;marks&&(marks.innerHTML='');
+  if(busy)return;busy=true;drawShape();$('tbl').innerHTML='';
   const A=analyse(shape,move);
-  $('tbl').innerHTML='';
-  $('say').innerHTML='<p><b>Step 1, the rule.</b> Every address goes through '+move.rule.replace(/-/g,'−')+', turning or flipping about (0, 0).</p>';
-  ghost.style.display='';
-  await animate(1100,t=>setGhost(p=>pathPoint(move,p,t)));
-  table({...A,slid:A.moved.map(()=>['…','…']),hit:A.moved.map(()=>true),stay:A.moved.map(()=>false)});
-  await wait(500);
-  $('say').innerHTML='<p><b>Step 2, the slide.</b> Line the copy\'s top and left edges up with the original\'s: shift by '+fmt(A.t).replace(/-/g,'−')+'.</p>';
-  await animate(900,t=>setGhost(p=>{const i=shape.indexOf(p);return [A.moved[i][0]+A.t[0]*t,A.moved[i][1]+A.t[1]*t]}));
+  $('say').innerHTML='<p><b>Step 1, the rule.</b> Every address x goes to M x by '+move.rule+', turning or flipping about (0, 0).</p>';
+  await animate(1100,t=>setGhost(i=>pathPoint(move,shape[i],t)));
+  await wait(450);
+  $('say').innerHTML='<p><b>Step 2, the slide.</b> Line the copy\'s top and left edges up with the original\'s: add t = '+fmt(A.t)+'.</p>';
+  await animate(900,t=>setGhost(i=>[A.moved[i][0]+A.t[0]*t,A.moved[i][1]+A.t[1]*t]));
   await wait(250);
   showResult(A);busy=false;
-}
-function testAll(){
-  if(busy)return;
-  const res=MOVES.map(mv=>({mv,A:analyse(shape,mv)}));
-  const fits=res.filter(x=>x.A.sym);
-  const chips=res.map(x=>'<span class="chip '+(x.A.sym?'y':'')+'">'+x.mv.name+': '+(x.A.sym?'fits, holds '+x.A.stay.filter(Boolean).length:'does not fit')+'</span>').join('');
-  let v;
-  if(!fits.length)v='<span class="no">No move fits: not symmetric, so not a legal state.</span>';
-  else{
-    const ones=fits.every(x=>x.A.stay.filter(Boolean).length===1);
-    const cells=new Set(fits.flatMap(x=>x.A.slid.filter((q,i)=>x.A.stay[i]).map(key)));
-    v=ones&&cells.size===1?'<span class="ok">Every fitting move holds exactly one square, the same one at '+fmt([...cells][0].split(',').map(Number)).replace(/-/g,'−')+'. That square is the capitol.</span>'
-      :'<span class="no">At least one fitting move holds '+(fits.some(x=>x.A.stay.filter(Boolean).length===0)?'no square':'more than one square')+' in place: no capitol.</span>';
-  }
-  $('allout').hidden=false;
-  $('allout').innerHTML='<div class="chips">'+chips+'</div><p class="verdict" style="margin-top:12px">'+v+'</p>';
 }
 function toggle(i,j){
   if(busy)return;
   const k=i+','+j,ix=shape.findIndex(p=>key(p)===k);
   if(ix>=0){if(shape.length>1)shape.splice(ix,1)}else if(shape.length<20)shape.push([i,j]);
-  shapeName='';renderButtons();drawShape();showResult(analyse(shape,move));$('allout').hidden=true;
+  shapeName='';refresh();
 }
-function renderButtons(){
+function buttons(){
   $('shapes').innerHTML=Object.keys(SHAPES).map(n=>'<button type="button" data-s="'+n+'" aria-pressed="'+(n===shapeName)+'">'+n+'</button>').join('');
-  $('moves').innerHTML=MOVES.map(m=>'<button type="button" data-m="'+m.id+'" aria-pressed="'+(m===move)+'">'+m.name+'</button>').join('');
+  $('moves1').innerHTML=MOVES.map(m=>'<button type="button" data-m="'+m.id+'" aria-pressed="'+(m===move)+'">'+m.name+'</button>').join('');
 }
-$('shapes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;shapeName=b.dataset.s;shape=SHAPES[shapeName].map(p=>p.slice());renderButtons();drawShape();showResult(analyse(shape,move));$('allout').hidden=true});
-$('moves').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;move=MOVES.find(m=>m.id===b.dataset.m);renderButtons();drawShape();play()});
-$('play').addEventListener('click',()=>{drawShape();play()});
-$('all').addEventListener('click',testAll);
-$('eight').querySelector('tbody').innerHTML=[{name:'Do nothing',rule:'(r, c) → (r, c)',m:[[1,0],[0,1]]},...MOVES].map(m=>'<tr><td>'+m.name+'</td><td><code>'+m.rule.replace(/-/g,'−')+'</code></td><td><span class="mat">'+m.m.flat().map(x=>'<span>'+String(x).replace('-','−')+'</span>').join('')+'</span></td></tr>').join('');
-renderButtons();drawShape();showResult(analyse(shape,move));
+
+/* section 3 */
+const opts=ALL.map((m,i)=>'<option value="'+i+'">'+m.name+'</option>').join('');
+$('ca').innerHTML=opts;$('cb').innerHTML=opts;$('ca').value='1';$('cb').value='4';
+function compose(){
+  const A=ALL[+$('ca').value],B=ALL[+$('cb').value],C=mul(B.m,A.m),R=ALL.find(m=>same(m.m,C));
+  const RO=ALL.find(m=>same(m.m,mul(A.m,B.m)));
+  $('cout').innerHTML='<div class="eq">'+matHTML(B.m)+'<span>·</span>'+matHTML(A.m)+'<span>=</span>'+matHTML(C)+'</div>'+
+   '<p style="margin-top:10px"><b>'+A.name+'</b>, then <b>'+B.name+'</b>, is the same as the single move <b>'+R.name+'</b>.</p>'+
+   '<p>Check on x = (2, 3): (2, 3) → '+fmt(ap(A.m,[2,3]))+' → '+fmt(ap(B.m,ap(A.m,[2,3])))+'. '+R.name+' sends (2, 3) straight to '+fmt(ap(C,[2,3]))+'.</p>'+
+   '<p>'+(R===RO?'In the other order you get the same move.':'<span class="no">In the other order you get '+RO.name+' instead: order matters.</span>')+'</p>';
+}
+$('ca').addEventListener('change',compose);$('cb').addEventListener('change',compose);
+$('swap').addEventListener('click',()=>{const a=$('ca').value;$('ca').value=$('cb').value;$('cb').value=a;compose()});
+$('eight').querySelector('tbody').innerHTML=ALL.map(m=>'<tr><td>'+m.name+'</td><td><code>'+m.rule+'</code></td><td>'+matHTML(m.m)+'</td></tr>').join('');
+
+/* sections 5-7 */
+function connected(S){const set=new Set(S.map(key)),seen=new Set([key(S[0])]),st=[S[0]];while(st.length){const[r,c]=st.pop();for(const q of[[r+1,c],[r-1,c],[r,c+1],[r,c-1]])if(set.has(key(q))&&!seen.has(key(q))){seen.add(key(q));st.push(q)}}return seen.size===S.length}
+function orbits(S,H){
+  const idx=new Map(S.map((p,i)=>[key(p),i]));
+  const lab=S.map(()=>-1);let k=0;
+  S.forEach((p,i)=>{if(lab[i]>=0)return;lab[i]=k;H.forEach(a=>{lab[idx.get(key(a.slid[i]))]=k});k++});
+  return {lab,k};
+}
+function stabStuff(){
+  const H=stabiliser(shape),n=H.length+1;
+  $('hout').innerHTML='<p class="big">|H| = '+n+'</p><p>'+(H.length?'H = { I, '+H.map(a=>a.mv.name).join(', ')+' }':'H = { I }: no move besides "do nothing" fits, so this shape is <span class="no">not a legal state</span>.')+'</p>'+
+   (H.length?'<div class="chips">'+H.map(a=>'<span class="chip y">'+a.mv.name+': slide '+fmt(a.t)+', fixes '+a.nfix+'</span>').join('')+'</div>':'')+
+   (connected(shape)?'':'<p class="small" style="margin-top:10px">This shape is not connected, which the puzzle also forbids.</p>');
+  const O=orbits(shape,H),osvg=$('oplane');
+  grid(osvg,null);
+  if(pick>=shape.length)pick=0;
+  shape.forEach((p,i)=>{
+    const r=el(osvg,'rect',{x:p[1]-.5,y:p[0]-.5,width:1,height:1,fill:'var(--o'+(O.lab[i]%7+1)+')',stroke:i===pick?'var(--ink)':'var(--purpleD)','stroke-width':i===pick?.14:.05});
+    r.style.cursor='pointer';r.addEventListener('click',()=>{pick=i;stabStuff()});
+    const t=el(osvg,'text',{x:p[1],y:p[0]+.17,'text-anchor':'middle','font-size':.45,'font-weight':700,fill:'var(--ink)','pointer-events':'none'});t.textContent=L(i);
+  });
+  const fixers=H.filter(a=>a.stay[pick]),orb=O.lab.filter(l=>l===O.lab[pick]).length;
+  $('oout').innerHTML='<p>Square <b>'+L(pick)+'</b> at '+fmt(shape[pick])+':</p><div class="eq"><span class="big">'+orb+'</span><span>×</span><span class="big">'+(fixers.length+1)+'</span><span>=</span><span class="big">'+n+'</span></div>'+
+   '<p style="margin-top:10px">Orbit size '+orb+', times '+(fixers.length+1)+' move'+(fixers.length?'s':'')+' fixing it (I'+(fixers.length?', '+fixers.map(a=>a.mv.name).join(', '):'')+'), equals |H| = '+n+'. The shape has '+O.k+' orbit'+(O.k>1?'s':'')+'.</p>';
+  let v;
+  if(!H.length)v='<p class="verdict no">Not symmetric, so not a state.</p>';
+  else{
+    const fx=H.map(a=>a.slid.filter((q,i)=>a.stay[i]).map(key)).flat();
+    const bad=H.find(a=>a.nfix!==1);
+    v=!bad&&new Set(fx).size===1?'<p class="verdict ok">Capitol at '+fmt(fx[0].split(','))+'.</p><p>Remainder rule: |S| = '+shape.length+' = '+n+' × '+((shape.length-1)/n)+' + 1, so |S| ≡ 1 (mod '+n+').</p>'
+      :'<p class="verdict no">No capitol: '+bad.mv.name+' fixes '+(bad.nfix===0?'no square':bad.nfix+' squares')+'.</p>';
+  }
+  $('capout').innerHTML='<p><b>Current shape</b> ('+(shapeName||'your drawing')+')</p>'+v;
+}
+function refresh(){buttons();drawShape();showResult(analyse(shape,move));stabStuff()}
+$('shapes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;shapeName=b.dataset.s;shape=SHAPES[shapeName].map(p=>p.slice());pick=0;refresh()});
+$('moves1').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;move=MOVES.find(m=>m.id===b.dataset.m);buttons();play()});
+$('play').addEventListener('click',play);
+compose();refresh();
 }
 </script>
 </body>
