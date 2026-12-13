@@ -14,13 +14,15 @@ stays in (the smaller size when it crosses a border). Code:
 | partition | each cell has one region label; each region is connected | local (neighbour pairs) |
 | size | `size(S) = |S|`, and the step weight is `min(size, size')` | counting |
 | symmetry | some nontrivial g in D4, centred at the centroid of S, has `g(S) = S` | pairs far-apart cells |
-| capitol | the stabiliser `G_S` is nontrivial, the centre p is a cell of S, and every nontrivial g in `G_S` fixes no cell of S except p | a "for every g" over a group |
+| capitol | the stabiliser `G_S` is nontrivial and every nontrivial g in `G_S` fixes exactly one cell of S, the same cell p for all | a "for every g" over a group |
 | distance | `d = 0` on capitols, `d(c) = min_n d(n) + w(c,n)` | local fixpoint |
 
 **Group form of the capitol rule.** The symmetries of S form a subgroup
 `G_S` of D4 (the 8 rotations and reflections of the square, all about
 the centroid, since every symmetry of a finite shape fixes its centroid).
-The rule says `G_S` *acts freely* on `S \ {p}`: every orbit except `{p}`
+The rule says `G_S` *acts freely* on `S \ {p}`. Note that p need not be
+the centroid: for a lone mirror it is the one cell on the mirror line
+(0002 §5): every orbit except `{p}`
 has exactly `|G_S|` cells. Rotations about a cell centre always do this.
 A reflection fails exactly when its mirror line runs through a second cell
 of S. That is why a 1×3 bar has no capitol: the reflection along its
@@ -95,8 +97,11 @@ repo's canonical-automaton layer. Each rule in §1 is one constraint
 family. Two encoding devices are worth reusing:
 
 1. **Witness symmetry.** Each region names one symmetry and one centre.
-   Because every symmetry fixes the centroid, that centre is *the*
-   centre, so the capitol rule can test all four reflections about it.
+   A rotation pins the centre; a lone mirror pins it only across its
+   line. So when the line meets the region, the centre is forced onto a
+   region cell. Without that, the model could miss a true capitol, a
+   bug that was caught and fixed. The capitol test then checks all four
+   mirrors about that centre.
 2. **A descent gadget for "some cell of the region has P"**, a statement
    about the whole region. The flag E is the same on every cell of the
    region, P forces E, and a cell with E but not P must have a neighbour

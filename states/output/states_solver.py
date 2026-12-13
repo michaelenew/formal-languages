@@ -10,9 +10,12 @@ Every rule of the puzzle is one family of constraints:
                every cell's image under g is in the same region.  Any
                symmetry of a finite shape fixes its centroid, so (A, B) is
                *the* centre, shared by every symmetry the region has.
-  capitol      region has one iff the centre is a cell p of the region and
-               no reflection that preserves the region has a second region
-               cell on its axis (rotations about a cell fix only that cell).
+  capitol      region has one iff some cell p of the region is a centre of a
+               symmetry and no reflection about p that preserves the region
+               has a second region cell on its mirror line (0002 section 5).
+               A single-mirror witness only pins the centre across the line,
+               so the centre is forced onto the line's region cell when the
+               line meets the region.
                "Some cell has property P" is a region-wide existential;
                it is encoded by a descent gadget (see `exists_in_region`).
   distances    Bellman equations: d = 0 on capitols, otherwise
@@ -195,6 +198,27 @@ def build(clues, forbid_answers=()):
         at_centre.append(b)
     has_centre_cell = exists_in_region(at_centre)  # centre is a cell of the region
 
+    # A single-mirror witness pins the centre only across the mirror line; it
+    # can slide along it.  The capitol of such a shape is the one region cell
+    # on the line, so: if the line meets the region, the centre must sit on
+    # a region cell.  (Without this the model could miss a true capitol.)
+    for gi, g in enumerate(GNAMES):
+        if g not in REFLECTIONS:
+            continue
+        online = []
+        for d in range(N):
+            r, c = cells[d]
+            u = 2 * r - A[d]; v = 2 * c - B[d]
+            expr = {'flip_rows': u, 'flip_cols': v, 'diag': u - v, 'anti': u + v}[g]
+            e = m.NewBoolVar('')
+            m.Add(expr == 0).OnlyEnforceIf(e); m.Add(expr != 0).OnlyEnforceIf(e.Not())
+            online.append(e)
+        meets = exists_in_region(online)
+        for d in range(N):
+            sel = m.NewBoolVar('')
+            m.Add(gsel[d] == gi).OnlyEnforceIf(sel); m.Add(gsel[d] != gi).OnlyEnforceIf(sel.Not())
+            m.AddBoolOr([sel.Not(), meets[d].Not(), has_centre_cell[d]])
+
     bad = []  # per reflection: region invariant under it AND a 2nd region cell on its axis
     for g in REFLECTIONS:
         notmap = [maps_into_region(d, g).Not() for d in range(N)]
@@ -294,5 +318,7 @@ if __name__ == '__main__':
         clues = parse(EXAMPLE if name == 'example' else PUZZLE)
         st, out = solve(clues)
         print(name, st); show(out)
+        from states_rules import check
+        print(name, 'independent rule check, violations:', check(out['lab'], clues))
         st2, out2 = solve(clues, forbid=[out['ans']])
         print(name, 'with that answer forbidden:', st2, '' if out2 is None else out2['ans'])
