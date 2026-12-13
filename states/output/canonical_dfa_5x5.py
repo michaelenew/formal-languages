@@ -34,6 +34,20 @@ CELLS = [(r, c) for r in range(N) for c in range(N)]
 
 
 from functools import lru_cache
+import struct
+import numpy as np
+
+
+def enc(regions, forbid):
+    return struct.pack(f'<B{len(regions)}IB{2*len(forbid)}B', len(regions), *regions, len(forbid), *[i for p in forbid for i in p])
+
+
+def dec(b):
+    n = b[0]
+    regions = struct.unpack_from(f'<{n}I', b, 1)
+    k = b[1 + 4 * n]
+    flat = b[2 + 4 * n:]
+    return regions, tuple((flat[2 * i], flat[2 * i + 1]) for i in range(k))
 
 
 @lru_cache(maxsize=None)
@@ -71,10 +85,10 @@ def forward(sym):
     State after k cells: the open regions (those touching the reading
     frontier) as bitmasks -- whole shapes for K2, frontier cells only for K1
     -- plus the pairs of open regions that a cut edge forbids from merging.
-    Returns trans: per layer, a list over state ids of ((letter, next_id), ...).
+    Returns trans: per layer, an int32 array [state, letter] -> next state id (-1 none).
     """
     low = lambda m: (m & -m).bit_length()
-    cur = {((), ()): 0}
+    cur = {enc((), ()): 0}
     trans = []
     for k, (r, c) in enumerate(CELLS):
         bit = 1 << k
@@ -85,13 +99,14 @@ def forward(sym):
             front |= 1 << (r * N + j)
         last = k == N * N - 1
         unread = ((1 << (N * N)) - 1) & ~((1 << (k + 1)) - 1)
-        nxt, tr = {}, [None] * len(cur)
-        for (regions, forbid), sid in cur.items():
+        nxt = {}
+        tr = np.full((len(cur), 4), -1, dtype=np.int32)
+        for key, sid in cur.items():
+            regions, forbid = dec(key)
             ub = 1 << (k - N) if r > 0 else 0
             lb = 1 << (k - 1) if c > 0 else 0
             up = next((i for i, m in enumerate(regions) if m & ub), None) if ub else None
             left = next((i for i, m in enumerate(regions) if m & lb), None) if lb else None
-            out = []
             for u in ((0, 1) if r > 0 else (0,)):
                 for l in ((0, 1) if c > 0 else (0,)):
                     R = list(regions); F = set(forbid)
@@ -142,51 +157,52 @@ def forward(sym):
                     idx = {i: j for j, i in enumerate(keep)}
                     regions2 = tuple(R[i] if sym else R[i] & front for i in keep)
                     forbid2 = tuple(sorted((idx[x], idx[y]) for x, y in F if x in idx and y in idx))
-                    ns = (regions2, forbid2)
-                    if ns not in nxt:
-                        nxt[ns] = len(nxt)
-                    out.append((2 * u + l, nxt[ns]))
-            tr[sid] = tuple(out)
+                    ns = enc(regions2, forbid2)
+                    t = nxt.get(ns)
+                    if t is None:
+                        t = nxt[ns] = len(nxt)
+                    tr[sid, 2 * u + l] = t
         trans.append(tr)
         cur = nxt
         print(f'    layer {k+1:>2}: {len(nxt):,} forward states', flush=True)
-    trans.append([()] * len(cur))   # final layer: all accepting
+    trans.append(np.full((len(cur), 4), -1, dtype=np.int32))   # final layer: all accepting
     return trans
 
 
 def minimise(trans):
     """Backward minimisation of a layered DFA. Returns per-layer widths and word count."""
-    cls = [0] * len(trans[-1])                  # all final states accept, one class
-    count = [1]
+    cls = np.zeros(len(trans[-1]), dtype=np.int64)   # all final states accept: one class
+    count = np.ones(1, dtype=np.int64)
     widths = [1]
     for L in range(len(trans) - 2, -1, -1):
-        sig_of, new, cnt = {}, [None] * len(trans[L]), []
-        for sid, tr in enumerate(trans[L]):
-            sig = tuple((a, cls[t]) for a, t in tr if cls[t] is not None)
-            if not sig:
-                continue                         # dead: no completion
-            if sig not in sig_of:
-                sig_of[sig] = len(sig_of)
-                cnt.append(sum(count[t] for _, t in sig))
-            new[sid] = sig_of[sig]
+        T = trans[L]
+        sig = np.where(T >= 0, cls[np.maximum(T, 0)], -1)    # class of each target, -1 none/dead
+        live = (sig >= 0).any(axis=1)
+        uniq, inv = np.unique(sig[live], axis=0, return_inverse=True)
+        inv = inv.ravel()
+        new = np.full(len(T), -1, dtype=np.int64)
+        new[live] = inv
+        cnt = np.where(uniq >= 0, count[np.maximum(uniq, 0)], 0).sum(axis=1)
         cls, count = new, cnt
-        widths.append(len(sig_of))
+        widths.append(len(uniq))
     widths.reverse()
-    return widths, (count[0] if count else 0)
+    return widths, int(count[0]) if len(count) else 0
 
 
 def words(trans):
     """All accepted words (live paths only)."""
-    live = [[True] * len(trans[-1])]
+    live = [np.ones(len(trans[-1]), dtype=bool)]
     for L in range(len(trans) - 2, -1, -1):
-        live.append([any(live[-1][t] for _, t in tr) for tr in trans[L]])
+        T = trans[L]
+        live.append(((T >= 0) & live[-1][np.maximum(T, 0)]).any(axis=1))
     live.reverse()
     out, w = [], []
     def go(L, sid):
         if L == len(trans) - 1:
             out.append(tuple(w)); return
-        for a, t in trans[L][sid]:
-            if live[L + 1][t]:
+        for a in range(4):
+            t = int(trans[L][sid, a])
+            if t >= 0 and live[L + 1][t]:
                 w.append(a); go(L + 1, t); w.pop()
     go(0, 0)
     return out
